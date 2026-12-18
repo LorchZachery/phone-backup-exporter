@@ -1,10 +1,12 @@
-# Phone Backup Exporter: iPhone Backup Extractor, iMessage Exporter and Apple Notes Exporter
+# Phone Backup Exporter: Export iMessages, Text Messages and Apple Notes From an iPhone Backup
 
 An open-source **AI agent skill** that gets your own data out of an iPhone backup, a Mac, or an iCloud data download, and turns it into files you can read, keep and move. Ask your AI assistant in plain words: export my texts with Mom to PDF, move my notes to Obsidian, get the photos out of my old phone's backup, find the message with the gate code, rebuild my iCloud photo download with the right dates.
 
 Apple keeps this data in SQLite databases, binary plists and protocol buffers, often encrypted, and the tools that read it are mostly paid apps. This skill gives your assistant **tested Python scripts** that read the real files (`Manifest.db`, `sms.db`, `chat.db`, `NoteStore.sqlite`) on your own computer, with nothing uploaded.
 
 Works with **Claude Code, Claude.ai, ChatGPT, OpenAI Codex, Cursor, GitHub Copilot, Gemini CLI** and any agent that supports the open [Agent Skills](https://agentskills.io) format. Plain Python 3.9+, no dependencies, works offline. Not affiliated with Apple; iPhone, iMessage and iCloud are Apple's trademarks.
+
+**Guide and FAQ:** [lorchlabs.com/skills/phone-backup-exporter](https://lorchlabs.com/skills/phone-backup-exporter)
 
 ## Questions it answers
 
