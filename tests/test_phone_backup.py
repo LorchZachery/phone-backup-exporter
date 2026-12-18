@@ -620,5 +620,42 @@ class TestPonytailReview(unittest.TestCase):
             self.assertTrue(all(it.zf.filename for it in nested))  # a temp file, not a copy held in memory
 
 
+class TestPonytailAudit(unittest.TestCase):
+    """Regression tests for the ponytail audit findings."""
+
+    def test_icloud_output_inside_download_folder(self):
+        with tempfile.TemporaryDirectory() as td:
+            dl = os.path.join(td, "dl")
+            shutil.copytree(os.path.join(FIX, "icloud-download"), dl)
+            lib = os.path.join(dl, "library")
+            run("icloud.py", dl, "--photos", "-o", lib)
+            first = _tree(lib)
+            p = run("icloud.py", dl, "--photos", "-o", lib, "--overwrite", ok=False)
+            self.assertEqual(p.returncode, 0, p.stderr)
+            self.assertEqual(_tree(lib), first)
+            self.assertNotIn("library", rjson("icloud.py", dl)["categories"])
+
+    def test_backup_number_without_input_spans_every_folder(self):
+        import sources
+        from unittest import mock
+        with tempfile.TemporaryDirectory() as td:
+            roots = [os.path.join(td, "r1"), os.path.join(td, "r2")]
+            for r in roots:
+                shutil.copytree(PLAIN, os.path.join(r, "B"))
+            a = mock.Mock(input=None, backup="2", password=None, password_env=None, password_file=None, ask_password=False)
+            with mock.patch("backupkit.default_backup_roots", return_value=roots):
+                src = sources.Source(a)
+            self.assertEqual(src.path, os.path.join(roots[1], "B"))  # same date: listed in folder order, #2 is the second
+
+    def test_note_links_only_safe_schemes(self):
+        text = "bad good"
+        runs = [{"length": 3, "style": -1, "link": "javascript:alert(1)"}, {"length": 1, "style": -1},
+                {"length": 4, "style": -1, "link": "https://example.com"}]
+        h = notekit.render(text, runs, None, "html")
+        self.assertNotIn("javascript", h)
+        self.assertIn('href="https://example.com"', h)
+        self.assertNotIn("javascript", notekit._attach_str({"kind": "link", "href": "javascript:x", "text": "l"}, {}, "html"))
+
+
 if __name__ == "__main__":
     unittest.main()

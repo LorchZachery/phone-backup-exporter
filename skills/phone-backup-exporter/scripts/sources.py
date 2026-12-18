@@ -113,7 +113,8 @@ class Source:
             if not found:
                 raise InputError("no input given and no phone backups found in the usual folders. Give a backup folder, "
                                  "sms.db, chat.db, NoteStore.sqlite, or 'mac'.")
-            inp = max(found, key=_backup_date) if not a.backup else os.path.dirname(found[0])
+            # newest first across every folder, the order info.py numbers them in
+            inp = _pick(sorted(found, key=_backup_date, reverse=True), a.backup) if a.backup else max(found, key=_backup_date)
         if inp.lower() == "mac" and (sys.platform == "darwin" or not os.path.exists(inp)):
             if sys.platform != "darwin":
                 raise InputError("'mac' reads this Mac's own Messages and Notes, but this computer isn't a Mac. "
@@ -189,9 +190,6 @@ class Source:
             p = os.path.expanduser(MAC_MESSAGES)
             if not os.path.isfile(p):
                 raise InputError("no Messages database at %s" % p)
-            if not os.access(p, os.R_OK):
-                raise InputError("macOS blocked reading %s: give Terminal (or the app running the agent) Full Disk Access in "
-                                 "System Settings > Privacy & Security, then try again" % p)
             return _copy_sqlite(p, self.tmp)
         if self.kind == "backup":
             e = self.backup.find_any(SMS_PATHS)

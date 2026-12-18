@@ -291,7 +291,7 @@ def render(text, runs, attach=None, fmt="md"):
                     t = "<sup>%s</sup>" % t
                 elif (r.get("super") or 0) < 0:
                     t = "<sub>%s</sub>" % t
-                if r.get("link"):
+                if _safe_href(r.get("link")):
                     t = '<a href="%s">%s</a>' % (html.escape(r["link"], quote=True), t)
                 s.append(t)
             else:
@@ -462,7 +462,7 @@ def _attach_str(a, r, fmt):
         lines += ["| " + " | ".join(c.replace("|", "\\|").replace("\n", " ") for c in row) + " |" for row in rows[1:]]
         return "\n\n" + "\n".join(lines) + "\n\n"
     label = a.get("text") or _uti_label(r.get("uti"))
-    href = a.get("href")
+    href = _safe_href(a.get("href"))
     if fmt == "html":
         if href and a.get("image"):
             return '<img src="%s" alt="%s">' % (html.escape(href, quote=True), html.escape(label, quote=True))
@@ -480,6 +480,14 @@ def _attach_str(a, r, fmt):
     if href:
         return "[%s](%s)" % (label.replace("]", ""), href.replace(" ", "%20"))
     return "[%s]" % label
+
+
+def _safe_href(u):
+    """Web, mail and phone links, and relative paths to exported files; never javascript: or other schemes."""
+    if not u:
+        return None
+    m = re.match(r"\s*([A-Za-z][A-Za-z0-9+.-]*):", u)
+    return u if not m or m.group(1).lower() in ("http", "https", "mailto", "tel") else None
 
 
 def _uti_label(uti):

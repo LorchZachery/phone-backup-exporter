@@ -101,7 +101,7 @@ def scan(inp):
         add_zip(inp)
     elif os.path.isdir(inp):
         for dp, dn, fns in os.walk(inp):
-            dn[:] = [d for d in dn if d != "__MACOSX"]
+            dn[:] = [d for d in dn if d != "__MACOSX" and not os.path.exists(os.path.join(dp, d, common.MARKER))]  # skip earlier exports
             for fn in sorted(fns):
                 p = os.path.join(dp, fn)
                 if fn.startswith("._") or fn == ".DS_Store":
