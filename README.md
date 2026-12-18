@@ -76,6 +76,21 @@ A backup is usually far too big to upload to a chat: use the skill in an agent t
 2. In ChatGPT, open **Skills** (at the time of writing: **Plugins** in the sidebar, then the **Skills** tab), choose **Add**, then **Upload from your computer**.
 3. Skills in ChatGPT are currently available on Business, Enterprise, Healthcare and Edu workspaces, and a workspace admin may need to enable skill uploads. Menu names change; check OpenAI's help center if yours differ.
 
+### Remote MCP server: ChatGPT, Claude and other apps, nothing to install
+
+The same scripts also run as a free remote MCP server. No account, no sign-in:
+
+```text
+https://phonebackup-mcp.lorchlabs.com/mcp
+```
+
+- **ChatGPT**: open **Plugins**, choose **+**, then **Add custom MCP server**, paste the URL and pick **No authentication**.
+- **Claude**: **Customize > Connectors > Add custom connector**, paste the URL, choose **No sign-in**.
+- **Claude Code**: `claude mcp add --transport http phone-backup-exporter https://phonebackup-mcp.lorchlabs.com/mcp`
+- **Codex**: `codex mcp add phone-backup-exporter --url https://phonebackup-mcp.lorchlabs.com/mcp`
+
+Files are processed in memory and deleted when the tool finishes. Setup for VS Code, Cursor and other clients: [lorchlabs.com/mcp](https://lorchlabs.com/mcp).
+
 ### Manual install
 
 Copy the `skills/phone-backup-exporter` folder into your agent's skills folder (for example `~/.claude/skills/` for Claude Code).
