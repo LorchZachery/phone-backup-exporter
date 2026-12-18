@@ -3,14 +3,12 @@ import datetime as dt
 import json
 import os
 import re
+import shlex
 import shutil
 import subprocess
 import sys
 import tempfile
 import urllib.parse
-
-__all__ = ["safe_name", "tz_from_arg", "local", "md_table", "emit", "find_browser", "browser_pdf", "parse_day", "unique_path"]
-
 
 def safe_name(s, default="untitled", limit=80):
     s = re.sub(r"[\\/:*?\"<>|\x00-\x1f]+", "-", str(s or "")).strip(" .-")
@@ -50,7 +48,7 @@ def local(d, tz):
     return d.astimezone(tz) if tz is not None else d.astimezone()
 
 
-def parse_day(s, end=False):
+def parse_day(s):
     if not s:
         return None
     try:
@@ -58,6 +56,35 @@ def parse_day(s, end=False):
     except ValueError:
         raise ValueError("dates must look like 2024-05-31 (got %r)" % s)
     return d
+
+
+_FOLD = str.maketrans({"\u2019": "'", "\u2018": "'", "\u201c": '"', "\u201d": '"', "\u2013": "-", "\u2014": "-", "\u00a0": " "})
+
+
+def fold(t):
+    """Lowercase and straighten curly quotes so "don't" finds "don\u2019t"."""
+    return t.translate(_FOLD).lower()
+
+
+def search_terms(q):
+    if not q:
+        return [], []
+    must, neg = [], []
+    q = q.translate(_FOLD)
+    if q.count('"') % 2 == 0:
+        lx = shlex.shlex(q, posix=True)
+        lx.quotes = '"'
+        lx.whitespace_split = True
+        lx.commenters = ""
+        words = list(lx)
+    else:
+        words = q.split()
+    for t in words:
+        t = t.strip(".,!?;:")
+        if not t:
+            continue
+        (neg if t.startswith("-") and len(t) > 1 else must).append(t.lstrip("-").lower() if t.startswith("-") else t.lower())
+    return must, neg
 
 
 def md_table(rows, headers):
@@ -130,7 +157,6 @@ def prepare_output(out, overwrite, InputError=ValueError):
     """Create an export folder. With --overwrite, an earlier export made by this tool
     (it holds a marker file) is emptied first, so old and new files never mix.
     Folders this tool didn't make are never emptied."""
-    import shutil
     if os.path.isdir(out) and os.listdir(out):
         if not overwrite:
             raise InputError("%s already has files in it; pick a new folder or add --overwrite" % out)
@@ -145,6 +171,13 @@ def prepare_output(out, overwrite, InputError=ValueError):
     os.makedirs(out, exist_ok=True)
     with open(os.path.join(out, MARKER), "w") as f:
         f.write("Made by phone-backup-exporter. Re-running an export with --overwrite empties this folder first.\n")
+
+
+def human(n):
+    for u in ("B", "KB", "MB", "GB", "TB"):
+        if n < 1024 or u == "TB":
+            return ("%d %s" % (n, u)) if u == "B" else ("%.1f %s" % (n, u))
+        n /= 1024.0
 
 
 def tz_label(tz):

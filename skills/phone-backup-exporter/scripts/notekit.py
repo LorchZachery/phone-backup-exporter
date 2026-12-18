@@ -571,12 +571,11 @@ class NoteStore:
         for pk, d in self.objects.items():
             if val(d, "ZNAME") and not d.get("ZNOTEDATA") and val(d, "ZIDENTIFIER") and not val(d, "ZTYPEUTI") and not val(d, "ZFOLDER") and not val(d, "ZOWNER") and not val(d, "ZPARENT"):
                 self.accounts[pk] = {"name": val(d, "ZNAME"), "identifier": val(d, "ZIDENTIFIER")}
-        if "ZACCOUNTTYPE" in oc or True:
-            try:
-                for pk, name, ident in self.c.execute("select Z_PK, ZNAME, ZIDENTIFIER from ZICCLOUDSYNCINGOBJECT where ZACCOUNTTYPE is not null"):
-                    self.accounts[pk] = {"name": name, "identifier": ident}
-            except sqlite3.Error:
-                pass
+        try:
+            for pk, name, ident in self.c.execute("select Z_PK, ZNAME, ZIDENTIFIER from ZICCLOUDSYNCINGOBJECT where ZACCOUNTTYPE is not null"):
+                self.accounts[pk] = {"name": name, "identifier": ident}
+        except sqlite3.Error:
+            pass
         note_pks = set()
         for pk, d in self.objects.items():
             if d.get("ZNOTEDATA") or pk in data_by_note:

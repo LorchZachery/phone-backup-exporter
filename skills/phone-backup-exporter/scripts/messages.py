@@ -17,7 +17,6 @@ import html
 import json
 import os
 import re
-import shlex
 import shutil
 import sys
 
@@ -60,37 +59,8 @@ def build_parser():
     return ap
 
 
-_FOLD = str.maketrans({"\u2019": "'", "\u2018": "'", "\u201c": '"', "\u201d": '"', "\u2013": "-", "\u2014": "-", "\u00a0": " "})
-
-
-def _fold(t):
-    """Lowercase and straighten curly quotes so "don't" finds "don\u2019t"."""
-    return t.translate(_FOLD).lower()
-
-
-def _terms(q):
-    if not q:
-        return [], []
-    must, neg = [], []
-    q = q.translate(_FOLD)
-    if q.count('"') % 2 == 0:
-        lx = shlex.shlex(q, posix=True)
-        lx.quotes = '"'
-        lx.whitespace_split = True
-        lx.commenters = ""
-        words = list(lx)
-    else:
-        words = q.split()
-    for t in words:
-        t = t.strip(".,!?;:")
-        if not t:
-            continue
-        (neg if t.startswith("-") and len(t) > 1 else must).append(t.lstrip("-").lower() if t.startswith("-") else t.lower())
-    return must, neg
-
-
 def _filter(msgs, a, tz):
-    must, neg = _terms(a.search)
+    must, neg = common.search_terms(a.search)
     after = common.parse_day(a.after)
     before = common.parse_day(a.before)
     who = (a.sender or "").lower()
@@ -116,7 +86,7 @@ def _filter(msgs, a, tz):
             if a.has == "link" and not re.search(r"https?://", m["text"] or ""):
                 continue
         if must or neg:
-            hay = _fold((m["text"] or "") + " " + " ".join(x.get("name") or "" for x in m["attachments"]))
+            hay = common.fold((m["text"] or "") + " " + " ".join(x.get("name") or "" for x in m["attachments"]))
             if not all(t in hay for t in must) or any(t in hay for t in neg):
                 continue
         out.append(m)

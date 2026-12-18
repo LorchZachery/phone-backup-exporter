@@ -44,17 +44,10 @@ def build_parser():
     ap.add_argument("--domain", action="append", metavar="NAME", help="only this domain (HomeDomain, CameraRollDomain, AppDomain-com.app.id...); prefix match")
     ap.add_argument("--include-edits", action="store_true", help="photos: also copy edited versions and .AAE edit files")
     ap.add_argument("-o", "--output", metavar="DIR", help="write into this folder")
-    ap.add_argument("--overwrite", action="store_true", help="allow writing into a folder that already has files")
+    ap.add_argument("--overwrite", action="store_true", help="replace an earlier export in this folder (only folders this tool made are emptied)")
     ap.add_argument("--dry-run", action="store_true", help="count what would be copied without copying")
     ap.add_argument("--tz", help="time zone for dates in CSV files (default: this computer's)")
     return ap
-
-
-def _human(n):
-    for u in ("B", "KB", "MB", "GB", "TB"):
-        if n < 1024 or u == "TB":
-            return ("%d %s" % (n, u)) if u == "B" else ("%.1f %s" % (n, u))
-        n /= 1024.0
 
 
 def summarize(b):
@@ -396,13 +389,13 @@ def to_md(r):
     if r["mode"] == "list":
         s = r["summary"]
         out = ["**%s**\n" % r["source"],
-               common.md_table([["Files", "%d (%s)" % (s["files"], _human(s["size"]))], ["Photos and videos", s["photos"]],
+               common.md_table([["Files", "%d (%s)" % (s["files"], common.human(s["size"]))], ["Photos and videos", s["photos"]],
                                 ["Message attachments", s["message_attachments"]], ["Voice memos", s["voice_memos"]], ["Voicemails", s["voicemails"]]]
                                + [[k, "yes" if v else "no"] for k, v in s["databases"].items()], ["", ""])]
         if s["files_present"] < s["files"]:
             out.append("\n- Warning: %d of %d files listed in Manifest.db have no data in the folder (incomplete or partly copied backup)." % (s["files"] - s["files_present"], s["files"]))
         if s["top_apps"]:
-            out.append("\nBiggest apps: " + ", ".join("%s (%s)" % (k, _human(v)) for k, v in s["top_apps"]))
+            out.append("\nBiggest apps: " + ", ".join("%s (%s)" % (k, common.human(v)) for k, v in s["top_apps"]))
         return "\n".join(out)
     got = r["copied"] or any(v for k, v in r["results"].items() if not k.endswith("note") and isinstance(v, int))
     if not got:
@@ -410,7 +403,7 @@ def to_md(r):
     else:
         out = ["**Done:** %s into `%s`\n" % ("counted (dry run)" if r["dry_run"] else "copied", r["output"])]
     rows = [[k.replace("_", " "), v] for k, v in r["results"].items() if not k.endswith("note")]
-    rows += [["files copied", r["copied"]], ["size", _human(r["bytes"])], ["missing from backup", r["missing"]]]
+    rows += [["files copied", r["copied"]], ["size", common.human(r["bytes"])], ["missing from backup", r["missing"]]]
     out.append(common.md_table(rows, ["", ""]))
     for k, v in r["results"].items():
         if k.endswith("note"):
@@ -439,8 +432,8 @@ def main(argv=None):
         if not kinds and not a.path and not a.domain:
             raise sources.InputError("say what to extract: --what photos,contacts,calls,voicemail,voice-memos,safari,all-files or --path/--domain")
         out = os.path.abspath(os.path.expanduser(a.output))
-        if os.path.isdir(out) and os.listdir(out) and not a.overwrite and not a.dry_run:
-            raise sources.InputError("%s already has files in it; pick a new folder or add --overwrite" % out)
+        if not a.dry_run:
+            common.prepare_output(out, a.overwrite, sources.InputError)
         stats = {"copied": 0, "bytes": 0, "missing": 0}
         res = {}
         if "photos" in kinds:
