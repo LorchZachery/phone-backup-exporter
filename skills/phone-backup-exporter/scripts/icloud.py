@@ -24,6 +24,7 @@ import os
 import re
 import shutil
 import sys
+import tempfile
 import zipfile
 from collections import Counter, defaultdict
 
@@ -50,6 +51,20 @@ class Item:
             shutil.copyfileobj(src, out, 1 << 20)
 
 
+_TMP = []
+
+
+def _spool(zf, info):
+    """Copy a zip stored inside a zip to a temp file (deleted at exit), so it's read from disk whatever its size."""
+    if not _TMP:
+        import backupkit
+        _TMP.append(backupkit.make_tmp())
+    fd, p = tempfile.mkstemp(suffix=".zip", dir=_TMP[0])
+    with os.fdopen(fd, "wb") as out, zf.open(info) as src:
+        shutil.copyfileobj(src, out, 1 << 20)
+    return p
+
+
 def scan(inp):
     """All files across every zip part and loose folder, with names relative to the export root."""
     inp = os.path.abspath(os.path.expanduser(inp))
@@ -69,8 +84,8 @@ def scan(inp):
                 continue
             if i.filename.lower().endswith(".zip"):  # nested zip parts
                 try:
-                    inner = zipfile.ZipFile(io.BytesIO(zf.read(i))) if i.file_size < 512 << 20 else None
-                except zipfile.BadZipFile:
+                    inner = zipfile.ZipFile(_spool(zf, i))
+                except (zipfile.BadZipFile, OSError):
                     inner = None
                 if inner:
                     parts.append(os.path.basename(i.filename))
@@ -86,7 +101,7 @@ def scan(inp):
         add_zip(inp)
     elif os.path.isdir(inp):
         for dp, dn, fns in os.walk(inp):
-            dn[:] = [d for d in dn if d != "__MACOSX"]
+            dn[:] = [d for d in dn if d != "__MACOSX" and not os.path.exists(os.path.join(dp, d, common.MARKER))]  # skip earlier exports
             for fn in sorted(fns):
                 p = os.path.join(dp, fn)
                 if fn.startswith("._") or fn == ".DS_Store":
@@ -300,18 +315,11 @@ def merge(items, out, a):
     return {"files_copied": n, "bytes": size}
 
 
-def _human(n):
-    for u in ("B", "KB", "MB", "GB", "TB"):
-        if n < 1024 or u == "TB":
-            return ("%d %s" % (n, u)) if u == "B" else ("%.1f %s" % (n, u))
-        n /= 1024.0
-
-
 def to_md(r):
     out = []
     if r["mode"] == "inventory":
-        out.append("**%d files, %s, in %d zip parts**\n" % (r["files"], _human(r["size"]), len(r["parts"])))
-        out.append(common.md_table([[k, v["files"], _human(v["size"]), ", ".join("%s %d" % t for t in v["top_types"])] for k, v in r["categories"].items()],
+        out.append("**%d files, %s, in %d zip parts**\n" % (r["files"], common.human(r["size"]), len(r["parts"])))
+        out.append(common.md_table([[k, v["files"], common.human(v["size"]), ", ".join("%s %d" % t for t in v["top_types"])] for k, v in r["categories"].items()],
                                    ["Kind of data", "Files", "Size", "Main file types"]))
         hints = []
         cats = " ".join(r["categories"]).lower()
@@ -329,7 +337,7 @@ def to_md(r):
             out.append("\n" + "\n".join("- " + h for h in hints))
     else:
         out.append("**Done:** %s into `%s`\n" % ("counted (dry run)" if r["dry_run"] else "copied", r["output"]))
-        rows = [[k.replace("_", " "), _human(v) if k == "bytes" else v] for k, v in r["result"].items() if k != "albums"]
+        rows = [[k.replace("_", " "), common.human(v) if k == "bytes" else v] for k, v in r["result"].items() if k != "albums"]
         out.append(common.md_table(rows, ["", ""]))
         if r["result"].get("albums"):
             out.append("\nAlbums: " + ", ".join("%s (%d of %d)" % (k, v["placed"], v["listed"]) for k, v in r["result"]["albums"].items()))
@@ -349,7 +357,7 @@ def main(argv=None):
     ap.add_argument("--no-albums", action="store_true", help="don't rebuild albums as folders")
     ap.add_argument("--include-deleted", action="store_true", help="also copy photos marked Recently Deleted (into a Recently Deleted folder)")
     ap.add_argument("-o", "--output", metavar="DIR")
-    ap.add_argument("--overwrite", action="store_true")
+    ap.add_argument("--overwrite", action="store_true", help="replace an earlier export in this folder (only folders this tool made are emptied)")
     ap.add_argument("--dry-run", action="store_true", help="count without copying")
     ap.add_argument("--tz", help="time zone for photo folders (default: this computer's)")
     ap.add_argument("--json", action="store_true")
@@ -381,9 +389,8 @@ def main(argv=None):
         if not a.output:
             raise ValueError("give an output folder with -o")
         out = os.path.abspath(os.path.expanduser(a.output))
-        if os.path.isdir(out) and os.listdir(out) and not a.overwrite and not a.dry_run:
-            raise ValueError("%s already has files in it; pick a new folder or add --overwrite" % out)
-        os.makedirs(out, exist_ok=True)
+        if not a.dry_run:
+            common.prepare_output(out, a.overwrite)
         res = {}
         if a.photos:
             res.update(photos(items, out, a))

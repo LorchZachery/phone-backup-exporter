@@ -214,8 +214,10 @@ class Store:
         if query is None:
             return list(self.chats.values())
         q = str(query).strip()
-        if q.isdigit() and int(q) in self.chats and len(q) < 6:
-            return [self.chats[int(q)]]
+        if q.isdigit() and len(q) < 6 and not q.startswith("0"):
+            listed = [c for c in self.chat_list() if c["count"]]  # the numbers messages.py prints
+            if 1 <= int(q) <= len(listed):
+                return [listed[int(q) - 1]]
         ql = q.lower()
         qn = norm_handle(q) if re.search(r"\d{4}", q) or "@" in q else None
 

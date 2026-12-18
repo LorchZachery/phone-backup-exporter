@@ -4,6 +4,7 @@ Inputs: a backup folder (or the MobileSync/Backup folder above it, or a .zip of 
 database (sms.db from a phone, chat.db from a Mac), a Notes database (NoteStore.sqlite or the old
 notes.sqlite), or the word "mac" for this Mac's own Messages and Notes.
 """
+import argparse
 import getpass
 import shutil
 import os
@@ -35,30 +36,33 @@ def add_input_args(ap, what="backup folder"):
     ap.add_argument("--backup", metavar="ID_OR_NAME", help="pick one backup when the folder holds several (folder name, device name or 1, 2...)")
     ap.add_argument("--password-env", metavar="VAR", help="read the backup password from this environment variable")
     ap.add_argument("--password-file", metavar="FILE", help="read the backup password from the first line of this file")
-    ap.add_argument("--password", help=argparse_suppress())
+    ap.add_argument("--password", help=argparse.SUPPRESS)
     ap.add_argument("--ask-password", action="store_true", help="prompt for the backup password")
     ap.add_argument("--json", action="store_true", help="JSON output instead of markdown")
 
 
-def argparse_suppress():
-    import argparse
-    return argparse.SUPPRESS
+def read_secret(env_var=None, path=None):
+    """A password from an environment variable or the first line of a file; None when neither is given."""
+    if env_var:
+        v = os.environ.get(env_var)
+        if v is None:
+            raise InputError("environment variable %s is not set" % env_var)
+        return v
+    if path:
+        try:
+            with open(os.path.expanduser(path), encoding="utf-8") as f:
+                return f.readline().rstrip("\r\n")
+        except OSError as e:
+            raise InputError("can't read the password file %s (%s)" % (path, e.strerror or e))
+    return None
 
 
 def password_from_args(a):
     if getattr(a, "password", None):
         return a.password
-    if getattr(a, "password_env", None):
-        v = os.environ.get(a.password_env)
-        if v is None:
-            raise InputError("environment variable %s is not set" % a.password_env)
+    v = read_secret(getattr(a, "password_env", None), getattr(a, "password_file", None))
+    if v is not None:
         return v
-    if getattr(a, "password_file", None):
-        try:
-            with open(os.path.expanduser(a.password_file), encoding="utf-8") as f:
-                return f.readline().rstrip("\r\n")
-        except OSError as e:
-            raise InputError("can't read the password file %s (%s)" % (a.password_file, e.strerror or e))
     if os.environ.get("BACKUP_PASSWORD"):
         return os.environ["BACKUP_PASSWORD"]
     if getattr(a, "ask_password", False) and sys.stdin.isatty():
@@ -109,7 +113,8 @@ class Source:
             if not found:
                 raise InputError("no input given and no phone backups found in the usual folders. Give a backup folder, "
                                  "sms.db, chat.db, NoteStore.sqlite, or 'mac'.")
-            inp = max(found, key=_backup_date) if not a.backup else os.path.dirname(found[0])
+            # newest first across every folder, the order info.py numbers them in
+            inp = _pick(sorted(found, key=_backup_date, reverse=True), a.backup) if a.backup else max(found, key=_backup_date)
         if inp.lower() == "mac" and (sys.platform == "darwin" or not os.path.exists(inp)):
             if sys.platform != "darwin":
                 raise InputError("'mac' reads this Mac's own Messages and Notes, but this computer isn't a Mac. "
@@ -161,8 +166,8 @@ class Source:
             raise InputError("no phone backup found in %s (looked for Manifest.db up to two folders down)" % a.input)
         if len(found) > 1:
             pick = a.backup
+            found.sort(key=_backup_date, reverse=True)  # newest first, the order info.py numbers them in
             if not pick:
-                found.sort(key=_backup_date, reverse=True)
                 self.warnings.append("%d backups found; using the newest (%s). Pick another with --backup." % (len(found), os.path.basename(found[0])))
                 chosen = found[0]
             else:
@@ -185,9 +190,6 @@ class Source:
             p = os.path.expanduser(MAC_MESSAGES)
             if not os.path.isfile(p):
                 raise InputError("no Messages database at %s" % p)
-            if not os.access(p, os.R_OK):
-                raise InputError("macOS blocked reading %s: give Terminal (or the app running the agent) Full Disk Access in "
-                                 "System Settings > Privacy & Security, then try again" % p)
             return _copy_sqlite(p, self.tmp)
         if self.kind == "backup":
             e = self.backup.find_any(SMS_PATHS)
@@ -246,13 +248,16 @@ class Source:
 
 
 def _copy_sqlite(p, tmp):
-    import shutil
     d = tempfile.mkdtemp(dir=tmp)
     dest = os.path.join(d, os.path.basename(p))
-    shutil.copyfile(p, dest)
-    for x in ("-wal", "-shm"):
-        if os.path.isfile(p + x):
-            shutil.copyfile(p + x, dest + x)
+    try:
+        shutil.copyfile(p, dest)
+        for x in ("-wal", "-shm"):
+            if os.path.isfile(p + x):
+                shutil.copyfile(p + x, dest + x)
+    except PermissionError:
+        raise InputError("permission denied reading %s. On a Mac, give Terminal (or the app running the agent) Full Disk Access "
+                         "in System Settings > Privacy & Security, then try again" % p)
     return dest
 
 

@@ -532,5 +532,130 @@ class TestFreshAgentFixes(unittest.TestCase):
             self.assertTrue(os.listdir(os.path.join(td, "o", "Recently Deleted")))
 
 
+class TestPonytailReview(unittest.TestCase):
+    """Regression tests for the ponytail review findings."""
+
+    def test_chat_number_is_the_list_number(self):
+        listed = rjson("messages.py", PLAIN)["chats"]
+        for c in listed:
+            r = rjson("messages.py", PLAIN, "--chat", str(c["n"]), "--count-by", "chat")
+            self.assertEqual([k for k, _ in r["counts"]], [c["title"]])
+
+    def test_backup_number_matches_info_list(self):
+        import plistlib
+        import datetime as dt
+        with tempfile.TemporaryDirectory() as td:
+            for folder, year, name in (("AAAA", 2020, "Old Phone"), ("BBBB", 2024, "New Phone")):
+                shutil.copytree(PLAIN, os.path.join(td, folder))
+                p = os.path.join(td, folder, "Info.plist")
+                with open(p, "rb") as f:
+                    d = plistlib.load(f)
+                d["Last Backup Date"], d["Device Name"] = dt.datetime(year, 1, 1), name
+                with open(p, "wb") as f:
+                    plistlib.dump(d, f)
+            listed = rjson("info.py", td)["backups"]
+            for i, b in enumerate(listed, 1):
+                p = run("messages.py", td, "--backup", str(i))
+                self.assertIn(b["device"], p.stdout.splitlines()[0])
+
+    @unittest.skipIf(hasattr(os, "geteuid") and os.geteuid() == 0, "root reads anything")
+    def test_unreadable_database_is_a_clean_error(self):
+        import sources
+        with tempfile.TemporaryDirectory() as td:
+            p = os.path.join(td, "NoteStore.sqlite")
+            open(p, "wb").close()
+            os.chmod(p, 0)
+            try:
+                with self.assertRaises(sources.InputError) as cm:
+                    sources._copy_sqlite(p, td)
+                self.assertIn("Full Disk Access", str(cm.exception))
+            finally:
+                os.chmod(p, 0o600)
+
+    def test_overwrite_replaces_icloud_and_extract_exports(self):
+        with tempfile.TemporaryDirectory() as td:
+            out = os.path.join(td, "o")
+            run("icloud.py", os.path.join(FIX, "icloud-download"), "--photos", "-o", out)
+            first = _tree(out)
+            run("icloud.py", os.path.join(FIX, "icloud-download"), "--photos", "-o", out, "--overwrite")
+            self.assertEqual(_tree(out), first)
+            out2 = os.path.join(td, "x")
+            run("extract.py", PLAIN, "--what", "photos", "-o", out2)
+            first = _tree(out2)
+            run("extract.py", PLAIN, "--what", "photos", "-o", out2, "--overwrite")
+            self.assertEqual(_tree(out2), first)
+            mine = os.path.join(td, "mine")
+            os.makedirs(mine)
+            open(os.path.join(mine, "keep.txt"), "w").close()
+            self.assertNotEqual(run("icloud.py", os.path.join(FIX, "icloud-download"), "--photos", "-o", mine, "--overwrite", ok=False).returncode, 0)
+            self.assertNotEqual(run("extract.py", PLAIN, "--what", "photos", "-o", mine, "--overwrite", ok=False).returncode, 0)
+            self.assertTrue(os.path.exists(os.path.join(mine, "keep.txt")))
+
+    def test_notes_search_folds_curly_quotes(self):
+        import common
+        must, neg = common.search_terms("don't -x")
+        self.assertTrue(all(t in common.fold("I Don\u2019t know") for t in must))
+        self.assertEqual(neg, ["x"])
+        import notes
+        self.assertFalse(hasattr(notes, "_match_terms"))  # one search parser, shared with messages
+
+    def test_notes_password_options_fail_cleanly(self):
+        p = run("notes.py", PLAIN, "--notes-password-file", "/nonexistent/np.txt", ok=False)
+        self.assertNotEqual(p.returncode, 0)
+        self.assertNotIn("Traceback", p.stderr)
+        self.assertIn("np.txt", p.stderr)
+        p = run("notes.py", PLAIN, "--notes-password-env", "PBX_UNSET_VAR", ok=False)
+        self.assertNotEqual(p.returncode, 0)
+        self.assertIn("PBX_UNSET_VAR", p.stderr)
+
+    def test_nested_zip_parts_are_read_from_disk(self):
+        with tempfile.TemporaryDirectory() as td:
+            outer = os.path.join(td, "download.zip")
+            with zipfile.ZipFile(outer, "w") as z:
+                for n in sorted(os.listdir(os.path.join(FIX, "icloud-download"))):
+                    z.write(os.path.join(FIX, "icloud-download", n), n)
+            items, parts, bad = icloud.scan(outer)
+            nested = [it for it in items if it.container != "download.zip"]
+            self.assertTrue(nested)
+            self.assertTrue(all(it.zf.filename for it in nested))  # a temp file, not a copy held in memory
+
+
+class TestPonytailAudit(unittest.TestCase):
+    """Regression tests for the ponytail audit findings."""
+
+    def test_icloud_output_inside_download_folder(self):
+        with tempfile.TemporaryDirectory() as td:
+            dl = os.path.join(td, "dl")
+            shutil.copytree(os.path.join(FIX, "icloud-download"), dl)
+            lib = os.path.join(dl, "library")
+            run("icloud.py", dl, "--photos", "-o", lib)
+            first = _tree(lib)
+            p = run("icloud.py", dl, "--photos", "-o", lib, "--overwrite", ok=False)
+            self.assertEqual(p.returncode, 0, p.stderr)
+            self.assertEqual(_tree(lib), first)
+            self.assertNotIn("library", rjson("icloud.py", dl)["categories"])
+
+    def test_backup_number_without_input_spans_every_folder(self):
+        import sources
+        from unittest import mock
+        with tempfile.TemporaryDirectory() as td:
+            roots = [os.path.join(td, "r1"), os.path.join(td, "r2")]
+            for r in roots:
+                shutil.copytree(PLAIN, os.path.join(r, "B"))
+            a = mock.Mock(input=None, backup="2", password=None, password_env=None, password_file=None, ask_password=False)
+            with mock.patch("backupkit.default_backup_roots", return_value=roots):
+                src = sources.Source(a)
+            self.assertEqual(src.path, os.path.join(roots[1], "B"))  # same date: listed in folder order, #2 is the second
+
+    def test_note_links_only_safe_schemes(self):
+        text = "bad good"
+        runs = [{"length": 3, "style": -1, "link": "javascript:alert(1)"}, {"length": 1, "style": -1},
+                {"length": 4, "style": -1, "link": "https://example.com"}]
+        h = notekit.render(text, runs, None, "html")
+        self.assertNotIn("javascript", h)
+        self.assertIn('href="https://example.com"', h)
+        self.assertNotIn("javascript", notekit._attach_str({"kind": "link", "href": "javascript:x", "text": "l"}, {}, "html"))
+
+
 if __name__ == "__main__":
     unittest.main()

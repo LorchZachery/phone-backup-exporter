@@ -16,7 +16,6 @@ import html
 import json
 import os
 import re
-import shlex
 import shutil
 import sys
 
@@ -49,12 +48,8 @@ def build_parser():
 
 
 def _notes_password(a):
-    if a.notes_password_env:
-        return os.environ.get(a.notes_password_env)
-    if a.notes_password_file:
-        with open(os.path.expanduser(a.notes_password_file), encoding="utf-8") as f:
-            return f.readline().rstrip("\r\n")
-    return os.environ.get("NOTES_PASSWORD")
+    v = sources.read_secret(a.notes_password_env, a.notes_password_file)
+    return v if v is not None else os.environ.get("NOTES_PASSWORD")
 
 
 class Media:
@@ -103,18 +98,6 @@ class Media:
             self.src.backup.copy_to(hit[1], dest)
         else:
             shutil.copyfile(hit[1], dest)
-
-
-def _match_terms(q):
-    if not q:
-        return [], []
-    try:
-        toks = shlex.split(q)
-    except ValueError:
-        toks = q.split()
-    must = [t.lower() for t in toks if not (t.startswith("-") and len(t) > 1)]
-    neg = [t[1:].lower() for t in toks if t.startswith("-") and len(t) > 1]
-    return must, neg
 
 
 def load(a, src):
@@ -421,13 +404,13 @@ def main(argv=None):
             common.emit(r, a.json, to_md)
             return 0
         if a.search:
-            must, neg = _match_terms(a.search)
+            must, neg = common.search_terms(a.search)
             hits = []
             for n in notes:
-                hay = ((n["title"] or "") + "\n" + (n.get("text") or "")).lower()
+                hay = common.fold((n["title"] or "") + "\n" + (n.get("text") or ""))
                 if all(t in hay for t in must) and not any(t in hay for t in neg):
                     txt = (n.get("text") or "").replace("\ufffc", "").replace("\n", " ")
-                    i = txt.lower().find(must[0]) if must else 0
+                    i = common.fold(txt).find(must[0]) if must else 0
                     snip = txt[max(0, i - 60):i + 100].strip() if i >= 0 else txt[:140]
                     mod = common.local(n["modified"], tz)
                     hits.append({"title": n["title"], "folder": n["folder"], "modified": mod.strftime("%Y-%m-%d") if mod else None, "snippet": snip})
