@@ -1,0 +1,29 @@
+{
+  "name": "phone-backup-exporter",
+  "version": "1.0.0",
+  "description": "iPhone backup extractor and iMessage exporter: export text messages to PDF, HTML, CSV and Excel with photos, export Apple Notes to Markdown (Obsidian) and HTML with tables and locked notes, decrypt encrypted backups, pull photos, contacts, call history, voicemail and voice memos, and rebuild an iCloud data download into a dated photo library. Tested Python scripts, offline. Not affiliated with Apple.",
+  "author": {
+    "name": "Lorch Labs LLC",
+    "url": "https://lorchlabs.com"
+  },
+  "homepage": "https://github.com/LorchZachery/phone-backup-exporter",
+  "repository": "https://github.com/LorchZachery/phone-backup-exporter",
+  "license": "MIT",
+  "keywords": [
+    "iphone backup extractor",
+    "imessage exporter",
+    "export imessages to pdf",
+    "export text messages from iphone",
+    "apple notes exporter",
+    "export apple notes to markdown",
+    "decrypt iphone backup",
+    "iphone backup viewer",
+    "icloud data download",
+    "icloud photos export dates",
+    "chat.db",
+    "sms.db",
+    "NoteStore.sqlite",
+    "extract photos from iphone backup",
+    "iphone contacts to vcf"
+  ]
+}

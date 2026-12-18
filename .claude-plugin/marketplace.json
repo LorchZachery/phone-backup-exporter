@@ -1,0 +1,18 @@
+{
+  "name": "phone-backup-exporter",
+  "owner": {
+    "name": "Lorch Labs LLC",
+    "url": "https://lorchlabs.com"
+  },
+  "metadata": {
+    "description": "Phone backup exporter skill: texts and iMessages, notes, photos, contacts and calls out of iPhone backups, a Mac or an iCloud data download."
+  },
+  "plugins": [
+    {
+      "name": "phone-backup-exporter",
+      "source": "./",
+      "version": "1.0.0",
+      "description": "Export iMessages and texts (PDF, HTML, CSV, Excel), Apple Notes (Markdown, HTML), photos, contacts, call history, voicemail and voice memos from iPhone backups (encrypted too), a Mac, or an iCloud data download. Offline, nothing uploaded."
+    }
+  ]
+}

@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>Build Version</key>
+	<string>21F90</string>
+	<key>Device Name</key>
+	<string>Test iPhone</string>
+	<key>Display Name</key>
+	<string>Test iPhone</string>
+	<key>GUID</key>
+	<string>TESTGUID</string>
+	<key>Installed Applications</key>
+	<array>
+		<string>com.example.trails</string>
+	</array>
+	<key>Last Backup Date</key>
+	<date>2024-06-30T20:00:00Z</date>
+	<key>Product Type</key>
+	<string>iPhone15,2</string>
+	<key>Product Version</key>
+	<string>17.5.1</string>
+	<key>Unique Identifier</key>
+	<string>00008110TEST</string>
+	<key>iTunes Version</key>
+	<string>12.13</string>
+</dict>
+</plist>
