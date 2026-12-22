@@ -5,7 +5,7 @@ license: MIT
 compatibility: Python 3.9+ standard library only. Works offline on macOS, Windows and Linux. Encrypted backups decrypt faster when the cryptography package or the openssl command is present; PDFs use Chrome, Edge or Chromium if installed.
 metadata:
   author: Lorch Labs LLC
-  version: "1.0.0"
+  version: "1.0.1"
 ---
 
 # Phone Backup Exporter
@@ -34,7 +34,7 @@ No backup yet? See `references/making-a-backup.md` (Finder or the Apple Devices 
 
 ## Running the scripts
 
-Scripts are in `scripts/` next to this file. Every script has `--help`, prints a markdown report by default and JSON with `--json`. Exit code 0 is success; 1 is bad input (the message says why); 2 is a mistyped option. Input for the backup scripts: a backup folder, the Backup folder that holds several (pick with `--backup NAME_OR_NUMBER`, default newest), a .zip of one, `mac`, or a single database file.
+Scripts are in `scripts/` next to this file. Every script has `--help`, prints a markdown report by default and JSON with `--json`. Exit code 0 is success; 1 is bad input (the message says why); 2 is a mistyped option. Input for the backup scripts: a backup folder, the Backup folder that holds several (pick with `--backup NAME_OR_NUMBER`, default newest), a .zip of one, `mac`, or a single database file. On Windows, use `py` (or `python`) if `python3` isn't found.
 
 ### info.py: what is this, what's in it
 ```bash
