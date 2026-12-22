@@ -11,7 +11,7 @@
     {
       "name": "phone-backup-exporter",
       "source": "./",
-      "version": "1.0.0",
+      "version": "1.0.1",
       "description": "Export iMessages and texts (PDF, HTML, CSV, Excel), Apple Notes (Markdown, HTML), photos, contacts, call history, voicemail and voice memos from iPhone backups (encrypted too), a Mac, or an iCloud data download. Offline, nothing uploaded."
     }
   ]
